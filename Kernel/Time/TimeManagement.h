@@ -1,0 +1,113 @@
+/*
+ * Copyright (c) 2020, Liav A. <liavalb@hotmail.co.il>
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+#pragma once
+
+#include <AK/Error.h>
+#include <AK/OwnPtr.h>
+#include <AK/Platform.h>
+#include <AK/SetOnce.h>
+#include <AK/Time.h>
+#include <AK/Types.h>
+#include <AK/Vector.h>
+#include <Kernel/API/TimePage.h>
+#include <Kernel/Forward.h>
+#include <Kernel/Library/LockRefPtr.h>
+#include <Kernel/Time/RealTimeClock.h>
+#include <Kernel/Time/TimeSource.h>
+#include <Kernel/UnixTypes.h>
+
+namespace Kernel {
+
+#define OPTIMAL_TICKS_PER_SECOND_RATE 250
+#define OPTIMAL_PROFILE_TICKS_PER_SECOND_RATE 1000
+
+class HardwareTimerBase;
+
+enum class TimePrecision {
+    Coarse = 0,
+    Precise
+};
+
+class TimeManagement {
+
+public:
+    static bool is_initialized();
+    static TimeManagement& the();
+
+    void initialize();
+
+    ErrorOr<void> register_hardware_timer(NonnullLockRefPtr<HardwareTimerBase>);
+    ErrorOr<void> register_time_source(NonnullLockRefPtr<TimeSource>);
+    ErrorOr<void> register_rtc(NonnullOwnPtr<RealTimeClock>);
+
+    u64 scheduler_current_time();
+
+    // This API cannot distinguish returned time types; prefer the clock-specific functions instead.
+    Duration current_time(clockid_t);
+    MonotonicTime monotonic_time(TimePrecision = TimePrecision::Coarse);
+
+    UnixDateTime epoch_time(TimePrecision = TimePrecision::Precise) const;
+    void set_epoch_time(UnixDateTime);
+    time_t ticks_per_second() const;
+    UnixDateTime boot_time();
+    Duration clock_resolution() const;
+
+    ErrorOr<void> enable_profile_timer();
+    ErrorOr<void> disable_profile_timer();
+
+    u64 uptime_ms();
+    static UnixDateTime now();
+
+    // FIXME: Most likely broken, because it does not check m_update[12] for in-progress updates.
+    Duration remaining_epoch_time_adjustment() const { return m_remaining_epoch_time_adjustment; }
+    // FIXME: Most likely broken, because it does not check m_update[12] for in-progress updates.
+    void set_remaining_epoch_time_adjustment(Duration adjustment) { m_remaining_epoch_time_adjustment = adjustment; }
+
+    Memory::VMObject& time_page_vmobject();
+
+private:
+#if ARCH(X86_64)
+    void probe_and_set_x86_hardware_timers();
+    void increment_time_since_boot_hpet();
+#elif ARCH(AARCH64)
+    void probe_and_set_aarch64_hardware_timers();
+#elif ARCH(RISCV64)
+    void probe_and_set_riscv64_hardware_timers();
+#else
+#    error Unknown architecture
+#endif
+    Vector<HardwareTimerBase*> scan_and_initialize_periodic_timers();
+    Vector<HardwareTimerBase*> scan_for_non_periodic_timers();
+
+    void system_timer_callback();
+    void update_time();
+
+    bool m_initialized { false };
+
+    // Variables between m_update1 and m_update2 are synchronized
+    // FIXME: Replace m_update1 and m_update2 with a SpinlockLocker
+    Atomic<u32> m_update1 { 0 };
+    u32 m_ticks_this_second { 0 };
+    u64 m_seconds_since_boot { 0 };
+    UnixDateTime m_epoch_time {};
+    Duration m_remaining_epoch_time_adjustment {};
+    Atomic<u32> m_update2 { 0 };
+
+    Vector<NonnullLockRefPtr<HardwareTimerBase>> m_hardware_timers;
+    Vector<NonnullLockRefPtr<TimeSource>> m_time_sources;
+    Vector<NonnullOwnPtr<RealTimeClock>> m_rtc_devices;
+
+    LockRefPtr<HardwareTimerBase> m_system_timer;
+    LockRefPtr<TimeSource> m_time_source;
+
+    Atomic<u32> m_profile_enable_count { 0 };
+    LockRefPtr<HardwareTimerBase> m_profile_timer;
+
+    OwnPtr<Memory::Region> m_time_page_region;
+};
+
+}

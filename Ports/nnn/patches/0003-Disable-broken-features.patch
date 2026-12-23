@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Rene Hickersberger <r@renehsz.com>
+Date: Sat, 24 Jun 2023 01:25:27 +0200
+Subject: [PATCH] Disable broken features
+
+Mouse support is currently broken and X11 does not make sense on Serenity.
+---
+ Makefile | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/Makefile b/Makefile
+index 5fc5e3d74d362424d1f13aec3e6f5ba5a9776c16..a46a12cf10ca7c500c3ea553b73b586247509e43 100644
+--- a/Makefile
++++ b/Makefile
+@@ -25,7 +25,7 @@ O_QSORT := 0  # use Alexey Tourbin's QSORT implementation
+ O_BENCH := 0  # benchmark mode (stops at first user input)
+ O_NOSSN := 0  # disable session support
+ O_NOUG := 0  # disable user, group name in status bar
+-O_NOX11 := 0  # disable X11 integration
++O_NOX11 := 1  # disable X11 integration
+ O_NOSORT := 0  # disable sorting entries on dir load
+ O_DIMFILTERED := 1  # dim characters matching filter (default: enabled)
+ 

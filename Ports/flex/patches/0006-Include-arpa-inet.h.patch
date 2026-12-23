@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Brian Callahan <bcallah@openbsd.org>
+Date: Thu, 23 Jan 2020 23:43:31 -0500
+Subject: [PATCH] Include <arpa/inet.h>
+
+FIXME: This patch does not have any accompanying information.
+---
+ src/tables.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/tables.c b/src/tables.c
+index 43f100f3880c2bbded054a30689ed5a84f06abf1..72e7c4e160b1d6145c04f9e295ce0ab6a4e6ae49 100644
+--- a/src/tables.c
++++ b/src/tables.c
+@@ -35,6 +35,8 @@
+  */
+ 
+ 
++#include <arpa/inet.h>
++
+ #include "flexdef.h"
+ #include "tables.h"
+ 
